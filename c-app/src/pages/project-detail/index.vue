@@ -5,11 +5,23 @@
       <text class="empty-text">暂无记录</text>
     </view>
 
-    <view v-for="rec in records" :key="rec.id" class="record-card">
-      <view class="record-time">{{ formatTime(rec.createdAt) }}</view>
-      <view v-for="rv in rec.values" :key="rv.tagId" class="record-line">
-        <text class="record-tag">{{ rv.tagName }}:</text>
-        <text class="record-value">{{ rv.value }}</text>
+    <view v-for="rec in records" :key="rec.id" class="card-wrapper">
+      <view class="card-inner"
+        :style="{ transform: 'translateX(' + (swipedId === rec.id ? -120 : 0) + 'rpx)' }"
+        @touchstart="onTouchStart($event, rec.id)"
+        @touchmove="onTouchMove($event, rec.id)"
+        @touchend="onTouchEnd"
+      >
+        <view class="record-card">
+          <view class="record-time">{{ formatTime(rec.createdAt) }}</view>
+          <view v-for="rv in rec.values" :key="rv.tagId" class="record-line">
+            <text class="record-tag">{{ rv.tagName }}:</text>
+            <text class="record-value">{{ rv.value }}</text>
+          </view>
+        </view>
+        <view class="delete-btn" @click.stop="handleDelete(rec)">
+          <text class="delete-text">删除</text>
+        </view>
       </view>
     </view>
 
@@ -21,7 +33,7 @@
 </template>
 
 <script>
-import { getProject, getRecords } from '../../api'
+import { getProject, getRecords, deleteRecord } from '../../api'
 
 const RECORDS_CACHE_PREFIX = 'cached_records_'
 
@@ -30,7 +42,10 @@ export default {
     return {
       projectId: null,
       project: null,
-      records: []
+      records: [],
+      swipedId: null,
+      touchStartX: 0,
+      touchStartY: 0
     }
   },
   onLoad(options) {
@@ -72,8 +87,36 @@ export default {
         uni.hideLoading()
       }
     },
+    onTouchStart(e, id) {
+      this.touchStartX = e.touches[0].clientX
+      this.touchStartY = e.touches[0].clientY
+    },
+    onTouchMove(e, id) {
+      const dx = e.touches[0].clientX - this.touchStartX
+      const dy = e.touches[0].clientY - this.touchStartY
+      if (Math.abs(dy) > Math.abs(dx)) return
+      if (dx < -10) {
+        this.swipedId = id
+      } else if (dx > 10 && this.swipedId === id) {
+        this.swipedId = null
+      }
+    },
+    onTouchEnd() {},
+    async handleDelete(rec) {
+      this.swipedId = null
+      const userId = uni.getStorageSync('userId')
+      try {
+        await deleteRecord(rec.id, userId)
+        const cacheKey = RECORDS_CACHE_PREFIX + this.projectId
+        uni.removeStorageSync(cacheKey)
+        this.records = this.records.filter(r => r.id !== rec.id)
+        uni.setStorageSync(cacheKey, { project: this.project, records: this.records })
+        uni.showToast({ title: '已删除', icon: 'success' })
+      } catch (e) {
+        console.error(e)
+      }
+    },
     goAddRecord() {
-      // 通过 storage 传递指标集ID给 record tab
       uni.setStorageSync('selectedProjectId', this.projectId)
       uni.switchTab({ url: '/pages/tabs/record/index' })
     },
@@ -87,6 +130,38 @@ export default {
 
 <style scoped>
 .page { padding: 20rpx 30rpx; padding-bottom: 120rpx; }
+
+.card-wrapper {
+  overflow: hidden;
+  margin-bottom: 16rpx;
+  border-radius: 12rpx;
+}
+.card-inner {
+  display: flex;
+  transition: transform 0.2s;
+}
+.record-card {
+  flex-shrink: 0;
+  width: 100%;
+  background: #fff;
+  border-radius: 12rpx;
+  padding: 24rpx;
+  box-shadow: 0 2rpx 12rpx rgba(0,0,0,.06);
+}
+.delete-btn {
+  flex-shrink: 0;
+  width: 120rpx;
+  background: #F56C6C;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0 12rpx 12rpx 0;
+}
+.delete-text {
+  color: #fff;
+  font-size: 28rpx;
+}
+
 .fixed-bottom {
   position: fixed;
   bottom: 0;
@@ -113,13 +188,6 @@ export default {
   margin-top: 200rpx;
 }
 .empty-text { color: #999; font-size: 28rpx; }
-.record-card {
-  background: #fff;
-  border-radius: 12rpx;
-  padding: 24rpx;
-  margin-bottom: 16rpx;
-  box-shadow: 0 2rpx 12rpx rgba(0,0,0,.06);
-}
 .record-time {
   font-size: 24rpx;
   color: #999;

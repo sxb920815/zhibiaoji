@@ -13,6 +13,10 @@ export function phoneLogin(phone, code) {
   return post('/auth/phone-login', { phone, code })
 }
 
+export function autoLogin() {
+  return post('/auth/auto-login')
+}
+
 // === 项目 ===
 export function getProjects(userId) {
   return get('/projects', { userId })
@@ -37,6 +41,10 @@ export function getRecords(projectId) {
 
 export function createRecord(userId, data) {
   return post('/records?userId=' + userId, data)
+}
+
+export function deleteRecord(id, userId) {
+  return del('/records/' + id, { userId })
 }
 
 // === 图片上传 ===

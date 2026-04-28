@@ -15,11 +15,14 @@ public class JwtUtil {
 
     private final SecretKey secretKey;
     private final long expiration;
+    private final long userExpiration;
 
     public JwtUtil(@Value("${jwt.secret}") String secret,
-                   @Value("${jwt.expiration}") long expiration) {
+                   @Value("${jwt.expiration}") long expiration,
+                   @Value("${jwt.user-expiration}") long userExpiration) {
         this.secretKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
         this.expiration = expiration;
+        this.userExpiration = userExpiration;
     }
 
     public String generateToken(Long adminId, String username) {
@@ -29,6 +32,19 @@ public class JwtUtil {
                 .claim("username", username)
                 .issuedAt(now)
                 .expiration(new Date(now.getTime() + expiration))
+                .signWith(secretKey)
+                .compact();
+    }
+
+    public String generateUserToken(Long userId, String openId, int sessionVersion) {
+        Date now = new Date();
+        return Jwts.builder()
+                .subject(String.valueOf(userId))
+                .claim("openId", openId)
+                .claim("sessionVersion", sessionVersion)
+                .claim("type", "user")
+                .issuedAt(now)
+                .expiration(new Date(now.getTime() + userExpiration))
                 .signWith(secretKey)
                 .compact();
     }

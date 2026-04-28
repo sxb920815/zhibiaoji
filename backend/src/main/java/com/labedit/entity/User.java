@@ -27,6 +27,9 @@ public class User {
     @Column(name = "last_active_time")
     private LocalDateTime lastActiveTime;
 
+    @Column(name = "session_version", nullable = false)
+    private Integer sessionVersion = 0;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 

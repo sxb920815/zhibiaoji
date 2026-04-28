@@ -47,7 +47,7 @@
 </template>
 
 <script>
-import { phoneLogin, wxLogin, sendSms } from '../../api'
+import { phoneLogin, wxLogin, sendSms, autoLogin } from '../../api'
 
 export default {
   data() {
@@ -62,11 +62,29 @@ export default {
     if (this.countdownTimer) clearInterval(this.countdownTimer)
   },
   onLoad() {
-    // #ifdef MP-WEIXIN
-    this.autoWxLogin()
-    // #endif
+    this.tryAutoLogin()
   },
   methods: {
+    async tryAutoLogin() {
+      const token = uni.getStorageSync('token')
+      if (!token) return
+
+      try {
+        const res = await autoLogin()
+        if (res.data && res.data.user) {
+          this.saveLoginState(res.data)
+          uni.switchTab({ url: '/pages/tabs/projects/index' })
+        }
+      } catch (e) {
+        // token 无效或已过期，清除本地数据
+        uni.removeStorageSync('token')
+        uni.removeStorageSync('userInfo')
+        uni.removeStorageSync('userId')
+        // #ifdef MP-WEIXIN
+        this.autoWxLogin()
+        // #endif
+      }
+    },
     async handleSendSms() {
       if (this.countdown > 0) return
       if (!this.phone || this.phone.length < 11) {
@@ -100,7 +118,8 @@ export default {
       uni.showLoading({ title: '登录中...' })
       try {
         const res = await phoneLogin(this.phone, this.code)
-        this.onLoginSuccess(res.data)
+        this.saveLoginState(res.data)
+        uni.switchTab({ url: '/pages/tabs/projects/index' })
       } catch (e) {
         console.error(e)
       } finally {
@@ -113,7 +132,8 @@ export default {
         uni.showLoading({ title: '登录中...' })
         try {
           const res = await wxLogin(e.detail.code)
-          this.onLoginSuccess(res.data)
+          this.saveLoginState(res.data)
+          uni.switchTab({ url: '/pages/tabs/projects/index' })
         } catch (err) {
           console.error(err)
         } finally {
@@ -127,17 +147,18 @@ export default {
       try {
         const { code } = await uni.login()
         const res = await wxLogin(code)
-        this.onLoginSuccess(res.data)
+        this.saveLoginState(res.data)
+        uni.switchTab({ url: '/pages/tabs/projects/index' })
       } catch (e) {
         console.error('微信登录失败', e)
       } finally {
         uni.hideLoading()
       }
     },
-    onLoginSuccess(user) {
-      uni.setStorageSync('userInfo', user)
-      uni.setStorageSync('userId', user.id)
-      uni.switchTab({ url: '/pages/tabs/projects/index' })
+    saveLoginState(data) {
+      uni.setStorageSync('token', data.token)
+      uni.setStorageSync('userInfo', data.user)
+      uni.setStorageSync('userId', data.user.id)
     }
   }
 }

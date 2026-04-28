@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS `user` (
     `avatar_url`  VARCHAR(500) NULL     COMMENT '头像URL',
     `phone`       VARCHAR(20)  NULL     COMMENT '手机号',
     `last_active_time` DATETIME NULL     COMMENT '最后活跃时间',
+    `session_version` INT        NOT NULL DEFAULT 0 COMMENT '会话版本(每次登录+1)',
     `created_at`  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at`  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX `idx_open_id` (`open_id`)

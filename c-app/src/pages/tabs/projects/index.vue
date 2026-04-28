@@ -18,7 +18,13 @@
       >
         <view class="project-card" @click="goDetail(item)">
           <text class="project-name">{{ item.name }}</text>
-          <view class="tag-row">
+          <view v-if="item.lastUpdatedAt" class="latest-row">
+            <text class="latest-time">{{ item.lastUpdatedAt }}</text>
+            <text v-for="val in (item.latestValues || [])" :key="val.tagId" class="latest-val">
+              {{ val.tagName }}: {{ val.value }}
+            </text>
+          </view>
+          <view v-else class="tag-row">
             <text v-for="tag in (item.tags || [])" :key="tag.id" class="tag-badge">{{ tag.name }}</text>
           </view>
         </view>
@@ -228,6 +234,15 @@ export default {
 }
 .project-name { font-size: 32rpx; font-weight: bold; color: #333; }
 .tag-row { display: flex; flex-wrap: wrap; margin-top: 16rpx; }
+.latest-row { margin-top: 12rpx; }
+.latest-time { font-size: 22rpx; color: #999; display: block; margin-bottom: 8rpx; }
+.latest-val {
+  font-size: 26rpx;
+  color: #409EFF;
+  margin-right: 20rpx;
+  display: inline-block;
+  font-weight: bold;
+}
 .tag-badge {
   background: #ecf5ff;
   color: #409EFF;

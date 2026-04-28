@@ -13,6 +13,7 @@ import com.labedit.repository.TagRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -34,10 +35,16 @@ public class RecordService {
 
     @Transactional
     public RecordVO create(Long userId, CreateRecordRequest request) {
+        return createWithDate(userId, request, LocalDateTime.now());
+    }
+
+    @Transactional
+    public RecordVO createWithDate(Long userId, CreateRecordRequest request, LocalDateTime date) {
         // 先保存记录获取 ID
         Record record = new Record();
         record.setProjectId(request.getProjectId());
         record.setUserId(userId);
+        record.setCreatedAt(date);
         record = recordRepository.save(record);
 
         // 再保存记录值（带上 record_id）
@@ -52,9 +59,61 @@ public class RecordService {
         return toVO(record);
     }
 
+    @Transactional
+    public int batchCreate(Long userId, List<CreateRecordRequest> requests, List<LocalDateTime> dates) {
+        // 1. 批量创建 Record
+        List<Record> records = new java.util.ArrayList<>();
+        for (int i = 0; i < requests.size(); i++) {
+            CreateRecordRequest req = requests.get(i);
+            Record record = new Record();
+            record.setProjectId(req.getProjectId());
+            record.setUserId(userId);
+            record.setCreatedAt(dates != null && i < dates.size() ? dates.get(i) : LocalDateTime.now());
+            records.add(record);
+        }
+        records = recordRepository.saveAll(records);
+
+        // 2. 批量创建 RecordValue
+        List<RecordValue> allValues = new java.util.ArrayList<>();
+        for (int i = 0; i < requests.size(); i++) {
+            Long recordId = records.get(i).getId();
+            for (CreateRecordRequest.TagValueItem item : requests.get(i).getValues()) {
+                RecordValue rv = new RecordValue();
+                rv.setRecordId(recordId);
+                rv.setTagId(item.getTagId());
+                rv.setValue(item.getValue() != null ? item.getValue() : "");
+                allValues.add(rv);
+            }
+        }
+        recordValueRepository.saveAll(allValues);
+
+        return requests.size();
+    }
+
     public List<RecordVO> listByProject(Long projectId) {
+        // 1. 查所有记录（1次查询）
         List<Record> records = recordRepository.findByProjectIdOrderByCreatedAtDesc(projectId);
-        return records.stream().map(this::toVO).collect(Collectors.toList());
+        if (records.isEmpty()) return List.of();
+
+        // 2. 批量查所有记录值（1次查询）
+        List<Long> recordIds = records.stream().map(Record::getId).collect(Collectors.toList());
+        List<RecordValue> allValues = recordValueRepository.findByRecordIdIn(recordIds);
+        Map<Long, List<RecordValue>> valuesByRecordId = allValues.stream()
+                .collect(Collectors.groupingBy(RecordValue::getRecordId));
+
+        // 3. 批量查所有标签名（1次查询）
+        List<Long> allTagIds = allValues.stream()
+                .map(RecordValue::getTagId)
+                .distinct()
+                .collect(Collectors.toList());
+        Map<Long, String> tagNameMap = tagRepository.findAllById(allTagIds)
+                .stream()
+                .collect(Collectors.toMap(Tag::getId, Tag::getName));
+
+        // 4. 组装结果（内存操作，无查询）
+        return records.stream()
+                .map(record -> toVO(record, valuesByRecordId.getOrDefault(record.getId(), List.of()), tagNameMap))
+                .collect(Collectors.toList());
     }
 
     @Transactional
@@ -74,14 +133,17 @@ public class RecordService {
 
     private RecordVO toVO(Record record) {
         List<RecordValue> values = recordValueRepository.findByRecordId(record.getId());
-
-        List<Long> tagIds = values.stream()
-                .map(RecordValue::getTagId)
-                .collect(Collectors.toList());
+        List<Long> tagIds = values.stream().map(RecordValue::getTagId).collect(Collectors.toList());
         Map<Long, String> tagNameMap = tagRepository.findAllById(tagIds)
-                .stream()
-                .collect(Collectors.toMap(Tag::getId, Tag::getName));
+                .stream().collect(Collectors.toMap(Tag::getId, Tag::getName));
+        return buildVO(record, values, tagNameMap);
+    }
 
+    private RecordVO toVO(Record record, List<RecordValue> values, Map<Long, String> tagNameMap) {
+        return buildVO(record, values, tagNameMap);
+    }
+
+    private RecordVO buildVO(Record record, List<RecordValue> values, Map<Long, String> tagNameMap) {
         RecordVO vo = new RecordVO();
         vo.setId(record.getId());
         vo.setProjectId(record.getProjectId());

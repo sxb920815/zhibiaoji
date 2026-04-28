@@ -28,6 +28,9 @@ dependencies {
     // MinIO
     implementation 'io.minio:minio:8.5.10'
 
+    // Apache POI (Excel)
+    implementation 'org.apache.poi:poi-ooxml:5.2.5'
+
     // Aliyun SMS
     implementation 'com.aliyun:aliyun-java-sdk-core:4.6.4'
 

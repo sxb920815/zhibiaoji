@@ -1,6 +1,7 @@
 package com.labedit.controller;
 
 import com.labedit.common.Result;
+import com.labedit.dto.ProjectStatsVO;
 import com.labedit.dto.StatsVO;
 import com.labedit.service.StatsService;
 import org.springframework.web.bind.annotation.*;
@@ -19,5 +20,11 @@ public class StatsController {
     public Result<StatsVO> getTagStats(@RequestParam Long tagId,
                                        @RequestParam(defaultValue = "7d") String dateRange) {
         return Result.success(statsService.getTagStats(tagId, dateRange));
+    }
+
+    @GetMapping("/project")
+    public Result<ProjectStatsVO> getProjectStats(@RequestParam Long projectId,
+                                                   @RequestParam(defaultValue = "7d") String dateRange) {
+        return Result.success(statsService.getProjectStats(projectId, dateRange));
     }
 }

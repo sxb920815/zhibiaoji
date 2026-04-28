@@ -29,6 +29,13 @@
       }
     },
     {
+      "path": "pages/import/index",
+      "style": {
+        "navigationBarTitleText": "批量导入",
+        "navigationStyle": "default"
+      }
+    },
+    {
       "path": "pages/project-detail/index",
       "style": {
         "navigationBarTitleText": "指标集详情",

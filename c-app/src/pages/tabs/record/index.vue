@@ -184,6 +184,7 @@ export default {
         uni.hideLoading()
         uni.removeStorageSync('cached_records_' + this.selectedProject.id)
         uni.showToast({ title: '保存成功', icon: 'success' })
+        const _projectId = this.selectedProject.id
         // 清空表单
         this.formValues = Object.fromEntries(
           Object.keys(this.formValues).map(k => [k, ''])
@@ -191,7 +192,7 @@ export default {
         this.previewUrl = ''
         this.imageTempPath = ''
         setTimeout(() => {
-          uni.switchTab({ url: '/pages/tabs/projects/index' })
+          uni.reLaunch({ url: '/pages/project-detail/index?id=' + _projectId })
         }, 1000)
       } catch (e) {
         uni.hideLoading()

@@ -14,10 +14,17 @@ public interface RecordValueRepository extends JpaRepository<RecordValue, Long> 
 
     List<RecordValue> findByRecordIdIn(List<Long> recordIds);
 
-    @Query("SELECT rv FROM RecordValue rv JOIN Record r ON rv.recordId = r.id " +
+    @Query("SELECT rv, r.createdAt FROM RecordValue rv JOIN Record r ON rv.recordId = r.id " +
            "WHERE rv.tagId = :tagId AND r.createdAt BETWEEN :start AND :end " +
            "ORDER BY r.createdAt ASC")
-    List<RecordValue> findByTagIdAndDateRange(@Param("tagId") Long tagId,
-                                               @Param("start") LocalDateTime start,
-                                               @Param("end") LocalDateTime end);
+    List<Object[]> findByTagIdAndDateRange(@Param("tagId") Long tagId,
+                                            @Param("start") LocalDateTime start,
+                                            @Param("end") LocalDateTime end);
+
+    @Query("SELECT rv, r.createdAt FROM RecordValue rv JOIN Record r ON rv.recordId = r.id " +
+           "WHERE rv.tagId IN :tagIds AND r.createdAt BETWEEN :start AND :end " +
+           "ORDER BY r.createdAt ASC")
+    List<Object[]> findByTagIdsAndDateRange(@Param("tagIds") List<Long> tagIds,
+                                             @Param("start") LocalDateTime start,
+                                             @Param("end") LocalDateTime end);
 }

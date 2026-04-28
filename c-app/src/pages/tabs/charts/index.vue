@@ -34,33 +34,37 @@
       </view>
     </view>
 
-    <!-- 图表区域 -->
+    <!-- 图表 -->
     <view class="chart-card">
       <view v-if="!selectedTagIds.length" class="chart-empty">
         <text>选择标签查看统计</text>
       </view>
 
-      <!-- 多个标签折线在同一个 SVG 中 -->
-      <svg
-        v-else
-        viewBox="0 0 700 280"
-        style="width: 100%; height: 560rpx; background: #fff; border-radius: 8rpx"
-      >
-        <!-- 网格线 -->
-        <line v-for="n in 5" :key="'g'+n" :x1="60" :y1="30+(n-1)*58" :x2="680" :y2="30+(n-1)*58" stroke="#f0f0f0" stroke-width="1" />
-        <!-- Y 轴标签 -->
-        <text v-for="n in 5" :key="'y'+n" :x="54" :y="36+(n-1)*58" text-anchor="end" font-size="11" fill="#999">{{ yLabel(5-n) }}</text>
-        <!-- X 轴标签 -->
-        <text v-for="(pt,i) in allDates" :key="'x'+i" :x="xPos(i)" :y="275" text-anchor="middle" font-size="10" fill="#999">{{ formatDateLabel(pt) }}</text>
+      <view v-else-if="allDates.length === 0" class="chart-empty">
+        <text>当前时间范围内暂无数据，请切换日期范围</text>
+      </view>
 
-        <!-- 每条 tag 一条折线 -->
-        <template v-for="(series, sidx) in chartSeries" :key="selectedTagIds[sidx]">
-          <polyline :points="series.linePoints" fill="none" :stroke="colors[sidx % 6]" stroke-width="2" stroke-linejoin="round" />
-          <circle v-for="(pt,i) in series.points" :key="'d'+sidx+'-'+i" :cx="xPos(i)" :cy="yPos(pt.value)" r="4" :fill="colors[sidx % 6]" />
-        </template>
-      </svg>
+      <view v-else class="chart-area">
+        <!-- Y 轴标签（HTML） -->
+        <view style="position:absolute; left:0; top:0; bottom:30px; width:50px; display:flex; flex-direction:column; justify-content:space-between; padding:28px 4px 0;">
+          <view v-for="n in 5" :key="'y'+n" style="font-size:11px; color:#999; text-align:right;">{{ yLabel(5-n) }}</view>
+        </view>
+        <!-- X 轴标签（HTML） -->
+        <view style="position:absolute; left:50px; right:0; bottom:0; height:30px; display:flex; align-items:center; overflow:hidden;">
+          <view v-for="(pt,i) in allDates" :key="'x'+i"
+            style="font-size:10px; color:#999; text-align:center; flex:1;"
+          >{{ formatDateLabel(pt) }}</view>
+        </view>
+        <!-- SVG 折线 -->
+        <svg viewBox="0 0 700 280" style="width:100%; height:500rpx; background:#fff;">
+          <line v-for="n in 5" :key="'g'+n" :x1="70" :y1="30+(n-1)*58" :x2="690" :y2="30+(n-1)*58" stroke="#f0f0f0" stroke-width="1" />
+          <template v-for="(series, sidx) in chartSeries" :key="selectedTagIds[sidx]">
+            <polyline :points="series.linePoints" fill="none" :stroke="colors[sidx % 6]" stroke-width="2" stroke-linejoin="round" />
+            <circle v-for="(pt,i) in series.points" :key="'d'+sidx+'-'+i" :cx="xPos(i)" :cy="yPos(pt.value)" r="4" :fill="colors[sidx % 6]" />
+          </template>
+        </svg>
+      </view>
 
-      <!-- 图例 -->
       <view v-if="chartSeries.length" class="legends">
         <view v-for="(series, sidx) in chartSeries" :key="'leg'+sidx" class="legend-item">
           <view class="legend-dot" :style="{ background: colors[sidx % 6] }" />
@@ -72,7 +76,7 @@
 </template>
 
 <script>
-import { getProjects, getTagStats } from '../../../api'
+import { getProjects, getProjectStats } from '../../../api'
 
 const PROJECTS_CACHE = 'cached_projects'
 
@@ -86,10 +90,11 @@ export default {
       dateRanges: [
         { label: '近7天', value: '7d' },
         { label: '近1月', value: '1m' },
-        { label: '近1年', value: '1y' }
+        { label: '近1年', value: '1y' },
+        { label: '全部', value: 'all' }
       ],
       colors: ['#409EFF', '#67C23A', '#E6A23C', '#F56C6C', '#909399', '#B37FEB'],
-      tagSeriesData: {}
+      tagDataMap: {}   // { tagId: [{date, value}, ...] }
     }
   },
   computed: {
@@ -101,7 +106,7 @@ export default {
     },
     allDates() {
       const set = new Set()
-      for (const arr of Object.values(this.tagSeriesData)) {
+      for (const arr of Object.values(this.tagDataMap)) {
         for (const p of (arr || [])) set.add(p.date)
       }
       return [...set].sort()
@@ -109,7 +114,7 @@ export default {
     chartSeries() {
       return this.selectedTagIds.map((tid, idx) => {
         const tag = this.selectedProject.tags.find(t => t.id === tid)
-        const raw = this.tagSeriesData[tid] || []
+        const raw = this.tagDataMap[tid] || []
         const map = {}
         for (const p of raw) map[p.date] = p.value
         const points = this.allDates.map(d => ({ date: d, value: map[d] || 0 }))
@@ -119,7 +124,7 @@ export default {
     },
     globalMax() {
       let m = 0
-      for (const arr of Object.values(this.tagSeriesData)) {
+      for (const arr of Object.values(this.tagDataMap)) {
         for (const p of (arr || [])) { if (p.value > m) m = p.value }
       }
       return Math.max(1, m * 1.2)
@@ -142,8 +147,8 @@ export default {
   methods: {
     xPos(idx) {
       const n = this.allDates.length
-      if (n <= 1) return 370
-      return 60 + (idx / (n - 1)) * 620
+      if (n <= 1) return 380
+      return 70 + (idx / (n - 1)) * 620
     },
     yPos(value) {
       return 30 + (1 - value / this.globalMax) * 232
@@ -174,14 +179,13 @@ export default {
     onProjectChange(e) {
       this.setProject(this.projects[e.detail.value])
     },
-    setProject(project) {
+    async setProject(project) {
       this.selectedProject = project
       this.selectedTagIds = []
-      this.tagSeriesData = {}
+      this.tagDataMap = {}
       if (project?.tags) {
-        // 默认全选
         this.selectedTagIds = project.tags.map(t => t.id)
-        this.selectedTagIds.forEach(tid => this.fetchStats(tid))
+        await this.fetchAllStats()
       }
     },
     async toggleTag(tagId) {
@@ -190,28 +194,22 @@ export default {
         this.selectedTagIds.splice(idx, 1)
       } else {
         this.selectedTagIds.push(tagId)
-        await this.fetchStats(tagId, false)
       }
     },
-    switchDateRange(value) {
+    async switchDateRange(value) {
       this.dateRange = value
-      this.tagSeriesData = {}
-      this.selectedTagIds.forEach(tid => this.fetchStats(tid, true))
+      await this.fetchAllStats()
     },
-    async fetchStats(tagId, forceRefresh) {
-      const cacheKey = `cached_stats_${tagId}_${this.dateRange}`
-      if (!forceRefresh) {
-        const cached = uni.getStorageSync(cacheKey)
-        if (cached) {
-          this.tagSeriesData = { ...this.tagSeriesData, [tagId]: cached }
-          return
-        }
-      }
+    async fetchAllStats() {
+      if (!this.selectedProject) return
       try {
-        const res = await getTagStats(tagId, this.dateRange)
-        const data = res.data?.dataPoints || []
-        uni.setStorageSync(cacheKey, data)
-        this.tagSeriesData = { ...this.tagSeriesData, [tagId]: data }
+        const res = await getProjectStats(this.selectedProject.id, this.dateRange)
+        const tagStats = res.data?.tagStats || []
+        const map = {}
+        for (const item of tagStats) {
+          map[item.tagId] = (item.dataPoints || []).map(dp => ({ date: dp.date, value: dp.value }))
+        }
+        this.tagDataMap = map
       } catch (e) { console.error(e) }
     }
   }
@@ -272,6 +270,12 @@ export default {
   color: #999;
   font-size: 28rpx;
 }
+.chart-area {
+  position: relative;
+  background: #fff;
+  border-radius: 8rpx;
+  overflow: hidden;
+}
 .legends {
   display: flex;
   justify-content: center;
@@ -279,15 +283,7 @@ export default {
   gap: 24rpx;
   margin-top: 16rpx;
 }
-.legend-item {
-  display: flex;
-  align-items: center;
-}
-.legend-dot {
-  width: 16rpx;
-  height: 16rpx;
-  border-radius: 50%;
-  margin-right: 8rpx;
-}
+.legend-item { display: flex; align-items: center; }
+.legend-dot { width: 16rpx; height: 16rpx; border-radius: 50%; margin-right: 8rpx; }
 .legend-name { font-size: 24rpx; color: #333; }
 </style>

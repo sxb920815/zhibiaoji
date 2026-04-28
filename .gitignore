@@ -1,0 +1,22 @@
+# 环境变量（含敏感信息）
+.env
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Gradle / Java
+backend/.gradle/
+backend/build/
+backend/out/
+
+# Node
+node_modules/
+admin/dist/
+c-app/dist/
+
+# 日志/临时文件
+*.log
+logs/
+tmp/

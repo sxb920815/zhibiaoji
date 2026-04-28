@@ -1,0 +1,23 @@
+{
+  "name": "labedit-capp",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev:h5": "UNI_PLATFORM=h5 vite",
+    "dev:mp-weixin": "UNI_PLATFORM=mp-weixin vite",
+    "build:h5": "UNI_PLATFORM=h5 vite build",
+    "build:mp-weixin": "UNI_PLATFORM=mp-weixin vite build"
+  },
+  "dependencies": {
+    "vue": "^3.4.0"
+  },
+  "devDependencies": {
+    "@dcloudio/uni-app": "3.0.0-alpha-5000820260420001",
+    "@dcloudio/uni-h5": "3.0.0-alpha-5000820260420001",
+    "@dcloudio/uni-mp-weixin": "3.0.0-alpha-5000820260420001",
+    "@dcloudio/vite-plugin-uni": "3.0.0-alpha-5000820260420001",
+    "vite": "^5.2.0",
+    "sass": "^1.70.0",
+    "sass-loader": "^14.0.0"
+  }
+}

@@ -1,95 +1,49 @@
-version: "3.8"
+version: '3.8'
 
 services:
-  # ==================== 后端 ====================
-  labedit-backend:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-    container_name: labedit-backend
+  backend:
+    image: ghcr.io/sxb920815/zhibiaoji/backend:latest   # 改用镜像
+    container_name: zhibiaoji-backend
+    restart: always
     environment:
-      SPRING_DATASOURCE_URL: ${DB_URL}
-      SPRING_DATASOURCE_USERNAME: ${DB_USER}
-      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+      DB_HOST: ${DB_HOST}
+      DB_PORT: ${DB_PORT:-3306}
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
       JWT_SECRET: ${JWT_SECRET}
-      JWT_EXPIRATION: ${JWT_EXPIRATION}
-    depends_on:
-      mysql:
-        condition: service_healthy
-    restart: unless-stopped
+      MINIO_ENDPOINT: ${MINIO_ENDPOINT}
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
+    ports:
+      - "${BACKEND_PORT:-8080}:8080"
+    volumes:
+      - ./upload:/app/upload
+    networks:
+      - zhibiaoji-net
 
-  # ==================== 管理后台 (Vue + Element Plus) ====================
-  labedit-admin:
-    build:
-      context: ./admin
-      dockerfile: Dockerfile
-    container_name: labedit-admin
+  admin:
+    image: ghcr.io/sxb920815/zhibiaoji/admin:latest
+    container_name: zhibiaoji-admin
+    restart: always
+    environment:
+      VUE_APP_API_BASE_URL: http://backend:8080
     ports:
       - "${ADMIN_PORT:-80}:80"
-    depends_on:
-      - labedit-backend
-    restart: unless-stopped
+    networks:
+      - zhibiaoji-net
 
-  # ==================== C端 H5 (uni-app) ====================
-  labedit-capp:
-    build:
-      context: ./c-app
-      dockerfile: Dockerfile
-    container_name: labedit-capp
+  capp:
+    image: ghcr.io/sxb920815/zhibiaoji/capp:latest
+    container_name: zhibiaoji-capp
+    restart: always
+    environment:
+      VUE_APP_API_BASE_URL: http://backend:8080
     ports:
       - "${CAPP_PORT:-8081}:80"
-    depends_on:
-      - labedit-backend
-    restart: unless-stopped
+    networks:
+      - zhibiaoji-net
 
-  # ==================== MySQL ====================
-  mysql:
-    image: mysql:8.0
-    container_name: labedit-mysql
-    ports:
-      - "${MYSQL_PORT:-3307}:3306"
-    environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
-      MYSQL_DATABASE: ${MYSQL_DATABASE}
-      MYSQL_USER: ${DB_USER}
-      MYSQL_PASSWORD: ${DB_PASSWORD}
-    volumes:
-      - mysql-data:/var/lib/mysql
-      - ./backend/src/main/resources/schema.sql:/docker-entrypoint-initdb.d/schema.sql
-    command:
-      - --character-set-server=utf8mb4
-      - --collation-server=utf8mb4_unicode_ci
-    healthcheck:
-      test:
-        - CMD
-        - mysqladmin
-        - ping
-        - "-h"
-        - localhost
-        - "-u"
-        - "${DB_USER}"
-        - "-p${DB_PASSWORD}"
-      interval: 10s
-      timeout: 5s
-      retries: 10
-      start_period: 60s
-    restart: unless-stopped
-
-  # ==================== MinIO 对象存储 ====================
-  minio:
-    image: minio/minio:latest
-    container_name: labedit-minio
-    ports:
-      - "${MINIO_API_PORT:-9000}:9000"
-      - "${MINIO_UI_PORT:-9001}:9001"
-    environment:
-      MINIO_ROOT_USER: ${MINIO_USER}
-      MINIO_ROOT_PASSWORD: ${MINIO_PASSWORD}
-    volumes:
-      - minio-data:/data
-    command: server /data --console-address ":9001"
-    restart: unless-stopped
-
-volumes:
-  mysql-data:
-  minio-data:
+networks:
+  zhibiaoji-net:
+    driver: bridge

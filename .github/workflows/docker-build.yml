@@ -1,0 +1,21 @@
+# .github/workflows/docker-build.yml
+name: Build and Push All Docker Images
+
+on:
+  push:
+    branches: [ "master" ]
+
+jobs:
+  build-all:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # 构建 backend 镜像
+      - name: Build and push Backend
+        # ... 构建命令
+      # 构建 admin 镜像
+      - name: Build and push Admin
+        # ... 构建命令
+      # 构建 capp 镜像
+      - name: Build and push Capp
+        # ... 构建命令
